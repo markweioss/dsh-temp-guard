@@ -3,14 +3,6 @@ MIT License
 Copyright (c) 2026 lizhijie429
 Copyright (c) 2026 燃纸 (markweioss)
 
-This project is a derivative work of `dsh-root-temp-guard`
-(https://github.com/lizhijie429/dsh-root-temp-guard), which is MIT licensed.
-The original copyright notice above is retained as required by that license.
-Modifications made in this repository include, but are not limited to:
-routing temporary artifacts into per-task directories
-(`_tmp/<YYYYMMDD>_<task>/`) instead of a single `tmp/` directory, per-task
-directory naming and auto-creation, and the corresponding settings page.
-
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights

@@ -71,4 +71,4 @@ DeepSeek Harness 的默认约定是「工作区根目录只放正式交付物，
 ## 来源与许可
 
 本插件改编自市场版 [`dsh-root-temp-guard`](https://github.com/lizhijie429/dsh-root-temp-guard)（MIT，作者 lizhijie429），
-沿用其四层拦截结构，落点改为按任务分目录。上游版权声明与 MIT 许可全文见仓库根目录的 [LICENSE](../LICENSE)。
+沿用其四层拦截结构，落点改为按任务分目录。本仓库以 MIT License 发布，许可全文见仓库根目录的 [LICENSE](../LICENSE)，派生关系与上游版权声明见 [NOTICE](../NOTICE.md)。

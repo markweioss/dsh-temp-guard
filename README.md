@@ -72,6 +72,7 @@ npm test   # test/test.mjs + test/test-mount.mjs + test/test-sweep.mjs
 - 拦截时自动创建任务目录，并在拒绝文案里给出它的绝对路径
 - 设置页与配置项相应改写
 
-上游版权声明与 MIT 许可全文见 [LICENSE](LICENSE)。
+本仓库以 MIT License 发布，许可全文见 [LICENSE](LICENSE)；
+派生关系与上游版权声明见 [NOTICE](NOTICE.md)。
 `vendor/schemastery` 与 `vendor/cosmokit` 为第三方 vendored 依赖，
 各自保留原 LICENSE（MIT，Copyright (c) 2021-present Shigma）。
