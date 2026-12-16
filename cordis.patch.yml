@@ -1,0 +1,12 @@
+- insert:
+    - id: temp-file-guard
+      name: '@markweioss/dsh-temp-guard'
+      config:
+        enabled: true
+        mode: deny
+        tmpDirName: _tmp
+        taskDirTemplate: '{date}_{task}'
+        taskNameMaxLength: 40
+        autoCreateTaskDir: true
+        quarantine: strict
+        quarantineDirName: _quarantine

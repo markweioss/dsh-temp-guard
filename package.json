@@ -1,0 +1,73 @@
+{
+  "name": "@markweioss/dsh-temp-guard",
+  "version": "1.1.0",
+  "description": "Task-scoped temp-file guard for the DeepSeek Harness — refuses temporary artifacts written into a workspace root and routes them to _tmp/<YYYYMMDD>_<task>/.",
+  "type": "module",
+  "icon": "./icon.svg",
+  "sideEffects": [
+    "./lib/client.js"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "test",
+    "vendor",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node test/test.mjs && node test/test-mount.mjs && node test/test-sweep.mjs"
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.2-0 <0.3.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "guard",
+    "temporary-files",
+    "workspace"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "燃纸",
+    "url": "https://github.com/markweioss"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/markweioss/dsh-temp-guard.git"
+  },
+  "homepage": "https://github.com/markweioss/dsh-temp-guard#readme",
+  "bugs": {
+    "url": "https://github.com/markweioss/dsh-temp-guard/issues"
+  }
+}

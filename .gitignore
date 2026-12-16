@@ -1,0 +1,19 @@
+# 运行期日志与状态（本机路径与任务名，不入库）
+state/
+*.log
+
+# 依赖与构建产物
+node_modules/
+*.tgz
+*.tar.gz
+
+# 打包/审计中间产物
+.audit/
+dist/
+build/
+
+# 编辑器与系统文件
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
