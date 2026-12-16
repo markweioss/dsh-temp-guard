@@ -24,7 +24,8 @@
     "docs",
     "icon.svg",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE.md"
   ],
   "scripts": {
     "test": "node test/test.mjs && node test/test-mount.mjs && node test/test-sweep.mjs"
