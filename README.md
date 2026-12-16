@@ -5,6 +5,9 @@ DeepSeek Harness 插件：把「临时产物写入 `_tmp/<日期>_<任务名>/`�
 - **按任务分目录**：任务名取会话标题（回落首条用户消息），目录名形如 `20261216_桩检合同核对`
 - **四层拦截**：`tools/pre-execute` 早拦（审批前拒绝）→ `ctx.tools.guard` 单调策略 → `fs/write-intent` / `fs/edit-intent` 路径解析后拦截 → 回合结束清扫兜底
 - **精确落点**：拒绝时自动建好当前任务目录，并在文案里给出它的绝对路径，模型可直接改正
+- **静默归位**：写进 `_tmp/<随手起的目录>/` 的文件会被自动改写到当前任务目录（模型无感），已存在的文件一并搬过去
+- **`_tmp/` 只放任务目录**：回合结束时，不合规的临时目录条目会被移入当前任务目录
+- **`/task-dir` 命令**：随时查看当前任务的临时目录，或手动指定一个更贴切的任务名
 - **工作区根目录只留正式交付物**（`.md` / `.xlsx` / `.docx` / 图片等照常写入）
 
 ## 安装
@@ -35,8 +38,20 @@ write({ file_path: '<workspace>/_tmp/20261216_xxx/debug.log' })   // ✅ 放行
 本地跑测试：
 
 ```sh
-npm test   # test/test.mjs + test/test-mount.mjs + test/test-sweep.mjs
+npm test   # 单元 + 挂载 + 清扫 + 重定向 + 命令 + 临时目录归位
 ```
+
+## `/task-dir` 命令
+
+任务名默认取会话标题，必要时可以手动钉一个：
+
+```text
+/task-dir                 # 查看当前任务目录与任务名
+/task-dir 桩检合同核对      # 钉住任务名，目录随之改名（已有文件一起搬过去）
+/task-dir reset           # 恢复默认（回到会话标题）
+```
+
+## 配置项
 
 ## 配置项
 
@@ -50,6 +65,9 @@ npm test   # test/test.mjs + test/test-mount.mjs + test/test-sweep.mjs
 | `autoCreateTaskDir` | `true` | 拦截时立刻建好任务目录并给出绝对路径 |
 | `quarantine` | `strict` | `strict` 回合结束把新增根级临时项移入任务目录；`off` 关闭 |
 | `quarantineDirName` | `_quarantine` | 拿不到任务目录时的兜底位置 |
+| `redirectTmpEntries` | `true` | 写入 `_tmp/` 下非任务目录时静默改写到当前任务目录 |
+| `sweepTmpEntries` | `true` | 回合结束把 `_tmp/` 下不合规条目移入当前任务目录 |
+| `tmpKeepPatterns` | `^archive(?:[-_].*)?$` | `_tmp/` 下始终保留的名字（正则，每行一个） |
 | `denyNamePatterns` / `denyFileExtensions` | 见设置页 | 根级临时目录名规则（正则）与临时文件扩展名 |
 | `reasonTemplate` | 内置文案 | 支持 `{name}`、`{tmpDir}`、`{taskDir}` 占位符 |
 

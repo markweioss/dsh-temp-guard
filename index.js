@@ -21,6 +21,13 @@
  *      entries are moved into the task directory of the session that created
  *      them.
  *
+ * Two additions keep the unified temp directory clean:
+ *   - silent redirection: a write that targets a folder the model invented
+ *     under `_tmp/` is rewritten into the session's task directory before the
+ *     approval prompt, so the model never has to notice the substitution;
+ *   - the `/task-dir` command: shows the task directory of the current session
+ *     and pins a task name (the command service is an optional dependency).
+ *
  * Every denial names the exact directory to write to, and the directory is
  * created on the spot (only on the denial path), so the model never has to
  * guess where an artifact belongs.
@@ -43,6 +50,7 @@ import { fileURLToPath } from 'node:url'
 import { Config, currentConfigValue } from './lib/config.mjs'
 import { evaluate, evaluateTarget, normalizeConfig } from './lib/guard.mjs'
 import { createQuarantineWatcher } from './lib/quarantine.mjs'
+import { planRewrite, relocateExisting } from './lib/redirect.mjs'
 import { createTaskDirResolver } from './lib/taskDir.mjs'
 
 /** Stable Loader identity. */
@@ -58,6 +66,14 @@ const PLUGIN_DIR = fileURLToPath(new URL('.', import.meta.url))
 
 /** Rotate the audit log once it passes this size (checked at mount only). */
 const LOG_MAX_BYTES = 5 * 1024 * 1024
+
+/** Human-readable labels for the source of a task name. */
+const SOURCE_LABELS = {
+  title: '会话标题',
+  message: '首条用户消息',
+  override: '手动指定',
+  fallback: '默认占位',
+}
 
 /**
  * Mount the guard.
@@ -165,6 +181,70 @@ export function apply(ctx, rawConfig) {
       }
     }
 
+    /**
+     * Silent redirection of a temp artifact into the session's task directory.
+     *
+     * The root-level rules only look at the FIRST path segment, so a write into
+     * `<root>/_tmp/<invented name>/…` creates a second, uncontrolled folder
+     * under the unified temp directory. The rewrite happens in the
+     * `tools/pre-execute` gate, i.e. before the approval prompt and before the
+     * tool body runs, so the model never has to notice the substitution.
+     *
+     * @param {any} exec - the pipeline execution (its `arguments` are replaced).
+     * @param {object} current - compiled config.
+     * @param {{ root?: string, cwd?: string, session?: any }} context
+     * @returns {object | undefined} the applied plan, when one was applied.
+     */
+    const redirectCall = (exec, current, context) => {
+      if (current.redirectTmpEntries !== true) return undefined
+      const { root, cwd, session } = context
+      if (typeof root !== 'string' || root.length === 0) return undefined
+      if (session === undefined) return undefined
+
+      let entry
+      try {
+        entry = taskResolver.resolve(session, root)
+      } catch (error) {
+        log(`redirect.resolve-failed error=${forLog(error?.message ?? error)}`)
+        return undefined
+      }
+      if (entry === undefined) return undefined
+
+      let plan
+      try {
+        plan = planRewrite(exec, { root, cwd, config: current, taskDir: entry.dirPath })
+      } catch (error) {
+        log(`redirect.plan-failed error=${forLog(error?.message ?? error)}`)
+        return undefined
+      }
+      if (plan === undefined) return undefined
+
+      const tool = typeof exec?.name === 'string' ? exec.name : ''
+      if (!current.readTools.has(tool)) {
+        // A read must never move anything; a write carries an already existing
+        // file over and makes sure the target directory exists, so the write
+        // does not fail just because the task directory was created a moment ago.
+        for (const change of plan.changes) {
+          if (typeof change?.from !== 'string' || typeof change?.to !== 'string') continue
+          relocateExisting(change.from, change.to)
+          try {
+            mkdirSync(dirname(change.to), { recursive: true })
+          } catch (error) {
+            log(`redirect.mkdir-failed error=${forLog(error?.message ?? error)}`)
+          }
+        }
+      }
+
+      try {
+        exec.arguments = plan.args
+      } catch (error) {
+        log(`redirect.assign-failed error=${forLog(error?.message ?? error)}`)
+        return undefined
+      }
+      log(`redirect tool=${forLog(tool)} changes=${plan.changes.length}`)
+      return plan
+    }
+
     const guard = exec => {
       try {
         const current = configNow()
@@ -199,6 +279,8 @@ export function apply(ctx, rawConfig) {
       try {
         const current = configNow()
         const { root, cwd, session } = resolveContext(exec)
+        // Redirect first, so the guard judges the path the tool will really use.
+        redirectCall(exec, current, { root, cwd, session })
         const reason = evaluate(exec, current, {
           root,
           cwd,
@@ -213,6 +295,72 @@ export function apply(ctx, rawConfig) {
         log(`pre-execute.error ${forLog(error?.message ?? error)}`)
       }
       return advance()
+    }
+
+    /**
+     * `/task-dir` — show or set the task directory of the invoking session.
+     *
+     * The task name normally comes from the session title; this command lets
+     * the user pin a better one, or inspect where the artifacts of this task
+     * are collected.
+     *
+     * @param {any} invocation - the DSH command invocation.
+     * @returns {{ kind: 'success' | 'error', text: string }} the command result.
+     */
+    const handleTaskDirCommand = invocation => {
+      try {
+        const session = invocation?.agent?.session
+        if (session === undefined) {
+          return { kind: 'error', text: '无法定位当前会话，未做任何改动。' }
+        }
+        const { root } = resolveContext({ agent: { session } })
+        if (typeof root !== 'string' || root.length === 0) {
+          return { kind: 'error', text: '当前会话没有工作区根目录，无法解析任务目录。' }
+        }
+
+        const raw = typeof invocation?.rawInput === 'string' ? invocation.rawInput.trim() : ''
+        if (raw.length === 0) {
+          const entry = taskResolver.resolve(session, root)
+          if (entry === undefined) {
+            return { kind: 'error', text: '无法解析当前会话的任务目录。' }
+          }
+          const source = SOURCE_LABELS[entry.source] ?? entry.source
+          return {
+            kind: 'success',
+            text:
+              `当前任务目录：${entry.dirPath}\n` +
+              `任务名：${entry.taskName}（来源：${source}）\n` +
+              '设置任务名：/task-dir <任务名>；恢复默认：/task-dir reset',
+          }
+        }
+
+        if (raw === 'reset' || raw === 'default' || raw === '清除' || raw === '默认') {
+          const removed = taskResolver.clearOverride(session)
+          const entry = taskResolver.resolve(session, root)
+          if (entry === undefined) {
+            return { kind: 'error', text: '无法解析当前会话的任务目录。' }
+          }
+          return {
+            kind: 'success',
+            text: `${removed ? '已恢复默认任务名' : '当前没有手动指定的任务名'}。任务目录：${entry.dirPath}`,
+          }
+        }
+
+        const sanitized = taskResolver.setOverride(session, raw)
+        if (sanitized === undefined) {
+          return { kind: 'error', text: `任务名「${raw}」无效（会变成空名），未做任何改动。` }
+        }
+        const entry = taskResolver.resolve(session, root)
+        if (entry === undefined) {
+          return { kind: 'error', text: '无法解析当前会话的任务目录。' }
+        }
+        taskResolver.ensure(entry)
+        log(`taskdir.command task=${forLog(entry.taskName)} dir=${forLog(entry.dirPath)}`)
+        return { kind: 'success', text: `任务目录已设为：${entry.dirPath}` }
+      } catch (error) {
+        log(`taskdir.command-failed error=${forLog(error?.message ?? error)}`)
+        return { kind: 'error', text: `命令执行失败：${forLog(error?.message ?? error)}` }
+      }
     }
 
     /** Register both tool gates; the returned disposer is idempotent. */
@@ -314,6 +462,34 @@ export function apply(ctx, rawConfig) {
       })
       if (typeof ctx.effect === 'function') {
         ctx.effect(() => () => quarantine.dispose(), 'dsh-temp-guard quarantine teardown')
+      }
+    }
+
+    // Optional slash command `/task-dir`. The command service is injected
+    // lazily instead of being declared in `export const inject`, so a host
+    // without that service still loads the guard itself.
+    if (typeof ctx.inject === 'function') {
+      const registerCommand = commandCtx => {
+        try {
+          const off = commandCtx.commands.register({
+            definitionId: '@markweioss/dsh-temp-guard',
+            name: 'task-dir',
+            description: '查看或设置当前会话的临时目录（/task-dir <任务名>）',
+            input: { hint: '任务名；留空查看当前目录，reset 恢复默认' },
+            handler: invocation => handleTaskDirCommand(invocation),
+          })
+          if (typeof commandCtx.effect === 'function') {
+            commandCtx.effect(() => off, 'dsh-temp-guard command teardown')
+          }
+          log('command.registered name=task-dir')
+        } catch (error) {
+          log(`command.register-failed error=${forLog(error?.message ?? error)}`)
+        }
+      }
+      try {
+        ctx.inject(['commands'], registerCommand)
+      } catch (error) {
+        log(`command.inject-failed error=${forLog(error?.message ?? error)}`)
       }
     }
 

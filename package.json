@@ -1,7 +1,7 @@
 {
   "name": "@markweioss/dsh-temp-guard",
-  "version": "1.1.0",
-  "description": "Task-scoped temp-file guard for the DeepSeek Harness — refuses temporary artifacts written into a workspace root and routes them to _tmp/<YYYYMMDD>_<task>/.",
+  "version": "1.2.0",
+  "description": "Task-scoped temp-file guard for the DeepSeek Harness — refuses temporary artifacts written into a workspace root, redirects them to _tmp/<YYYYMMDD>_<task>/ and offers the /task-dir command.",
   "type": "module",
   "icon": "./icon.svg",
   "sideEffects": [
@@ -28,7 +28,7 @@
     "NOTICE.md"
   ],
   "scripts": {
-    "test": "node test/test.mjs && node test/test-mount.mjs && node test/test-sweep.mjs"
+    "test": "node test/test.mjs && node test/test-mount.mjs && node test/test-sweep.mjs && node test/test-redirect.mjs && node test/test-command.mjs && node test/test-tmpsweep.mjs"
   },
   "engines": {
     "node": ">=20",
