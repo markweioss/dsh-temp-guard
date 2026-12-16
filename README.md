@@ -55,6 +55,13 @@ npm test   # test/test.mjs + test/test-mount.mjs + test/test-sweep.mjs
 
 设置页位于 Web 端「插件 → 内置插件配置 → 任务临时文件守卫」。
 
+## 已知限制
+
+- **Shell 命令里出现的「临时族」单词会被一并拦下**。命令行扫描是「宁可错杀」的设计：命令中任何解析后落在工作区根下的词元，只要以 `tmp` / `temp` / `scratch` / `test-out` 开头，就会被当成根级临时项拒绝。典型误报：`gh repo edit --add-topic temp-file`、`git commit -m "temp-file"`。
+  规避办法：给文件带上扩展名（`temp-file.md`）、放进子目录（`docs/temp-file`），或把这类词换成不含临时族前缀的写法。
+  `write` / `apply_patch` 等文件工具拿到的是真实路径，不受此影响。该行为沿用自上游 `dsh-root-temp-guard`。
+- 路径里含 `~` / `$VAR` / `%VAR%` / 反引号等 shell 展开时无法静态判定，此时按「拒绝倾向」处理。
+
 ## 来源与致谢
 
 本插件改编自市场版 [`dsh-root-temp-guard`](https://github.com/lizhijie429/dsh-root-temp-guard)
